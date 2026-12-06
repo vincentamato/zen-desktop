@@ -1,8 +1,24 @@
 diff --git a/toolkit/mozapps/extensions/content/aboutaddons.css b/toolkit/mozapps/extensions/content/aboutaddons.css
-index 1e1eef0ce3b483c933cfd84687f4314d617a8a14..2e6477a96beeb78166c6a4bab1731d57073594ee 100644
+index 1e1eef0ce3b483c933cfd84687f4314d617a8a14..f26fd6129e20f5156269e902d8a20f13558bde11 100644
 --- a/toolkit/mozapps/extensions/content/aboutaddons.css
 +++ b/toolkit/mozapps/extensions/content/aboutaddons.css
-@@ -879,6 +879,12 @@ recommended-themes-section > moz-card {
+@@ -675,6 +675,15 @@ button.addon-detail-description-toggle {
+   flex-wrap: wrap;
+ }
+ 
++.addon-detail-row-zen-profiles > .addon-detail-actions {
++  flex-wrap: wrap;
++  row-gap: var(--space-small);
++
++  & input[type="checkbox"] {
++    margin-inline-end: var(--space-small);
++  }
++}
++
+ .addon-detail-rating > a {
+   margin-inline-start: 8px;
+ }
+@@ -879,6 +888,12 @@ recommended-themes-section > moz-card {
    --card-cover-image-padding: 0;
  }
  

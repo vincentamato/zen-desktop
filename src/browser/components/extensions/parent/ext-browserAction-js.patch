@@ -1,0 +1,22 @@
+diff --git a/browser/components/extensions/parent/ext-browserAction.js b/browser/components/extensions/parent/ext-browserAction.js
+index 9f3d60ce2f1cf74ff1a232dda880ac6a751f524c..3d610692205e4cb13c4bf27d3af915d107e49326 100644
+--- a/browser/components/extensions/parent/ext-browserAction.js
++++ b/browser/components/extensions/parent/ext-browserAction.js
+@@ -362,6 +362,9 @@ this.browserAction = class extends ExtensionAPIPersistent {
+           this.action.getContextData(null),
+           /* sync */ true
+         );
++        node.hidden = !this.action.zenCanAccessTab(
++          node.documentGlobal.gBrowser?.selectedTab
++        );
+       },
+ 
+       onBeforeCommand: event => {
+@@ -978,6 +981,7 @@ this.browserAction = class extends ExtensionAPIPersistent {
+     let node = this.widget.forWindow(window).node;
+     if (node) {
+       let tab = window.gBrowser.selectedTab;
++      node.hidden = !this.action.zenCanAccessTab(tab);
+       let { attention, quarantined } = OriginControls.getAttentionState(
+         this.extension.policy,
+         window

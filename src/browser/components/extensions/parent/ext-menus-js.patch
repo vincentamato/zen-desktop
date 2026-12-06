@@ -1,0 +1,18 @@
+diff --git a/browser/components/extensions/parent/ext-menus.js b/browser/components/extensions/parent/ext-menus.js
+index 4b16b259632854896794702c8a59dff929466522..c15c2cdc20ec2c9f93c3b2fcb41e0abdebb98100 100644
+--- a/browser/components/extensions/parent/ext-menus.js
++++ b/browser/components/extensions/parent/ext-menus.js
+@@ -109,6 +109,13 @@ var gMenuBuilder = {
+   },
+ 
+   canAccessContext(extension, contextData) {
++    if (
++      contextData.tab &&
++      extension.userContextIsolation &&
++      !extension.canAccessContainer(contextData.tab.userContextId)
++    ) {
++      return false;
++    }
+     if (!extension.privateBrowsingAllowed) {
+       let nativeTab = contextData.tab;
+       if (

@@ -1,0 +1,17 @@
+diff --git a/browser/components/extensions/parent/ext-windows.js b/browser/components/extensions/parent/ext-windows.js
+index 8dbd38ea54b734e9f9603d9bbeedf8e566b7feaa..0eab1b5eaefd45cab70caf1502f8ff60c16edf13 100644
+--- a/browser/components/extensions/parent/ext-windows.js
++++ b/browser/components/extensions/parent/ext-windows.js
+@@ -496,6 +496,12 @@ this.windows = class extends ExtensionAPIPersistent {
+           await contentLoaded;
+           await startupFinished;
+ 
++          if (isOnlyMozExtensionUrl) {
++            for (let nativeTab of window.gBrowser.tabs) {
++              extension.tabManager.zenExpectOwnPage(nativeTab);
++            }
++          }
++
+           if (
+             [
+               "minimized",

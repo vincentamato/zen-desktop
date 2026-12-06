@@ -4,3 +4,6 @@
 
 - name: xpinstall.signatures.required
   value: true
+
+- name: extensions.userContextIsolation.enabled
+  value: true

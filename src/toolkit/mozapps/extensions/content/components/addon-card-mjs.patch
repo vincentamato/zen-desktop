@@ -1,0 +1,24 @@
+diff --git a/toolkit/mozapps/extensions/content/components/addon-card.mjs b/toolkit/mozapps/extensions/content/components/addon-card.mjs
+index 175d582d003de42b306a6c1dee5f39774498223b..c74d8548c29bf168c02de3c5fc245f07c7c83275 100644
+--- a/toolkit/mozapps/extensions/content/components/addon-card.mjs
++++ b/toolkit/mozapps/extensions/content/components/addon-card.mjs
+@@ -486,6 +486,19 @@ export class AddonCard extends AboutAddonsHTMLElement {
+           }
+           break;
+         }
++        case "zen-profiles": {
++          let restricted = Array.from(
++            this.querySelectorAll('input[name="zen-profiles"]:not(:checked)'),
++            input => Number(input.value)
++          );
++          let prefName = `extensions.userContextIsolation.${addon.id}.restricted`;
++          if (restricted.length) {
++            Services.prefs.setStringPref(prefName, JSON.stringify(restricted));
++          } else {
++            Services.prefs.clearUserPref(prefName);
++          }
++          break;
++        }
+         case "quarantined-domains-user-allowed": {
+           addon.quarantineIgnoredByUser = e.target.value == "1";
+           break;

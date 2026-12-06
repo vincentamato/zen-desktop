@@ -190,3 +190,8 @@ zen-little-window-intro-description = Click “Open in” to move this page to a
 zen-little-window-download-source =
     .value = From { $host }
 
+zen-addon-detail-group-label-profiles =
+    .aria-label = { zen-addon-detail-profiles-label }
+zen-addon-detail-profiles-label = Allowed in Profiles
+zen-addon-detail-profiles-help = In unticked Profiles, this extension won’t run on pages, its toolbar button and menu items are hidden, and its keyboard shortcuts are turned off.
+zen-addon-detail-profiles-default = Default

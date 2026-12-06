@@ -1,0 +1,27 @@
+diff --git a/browser/components/extensions/parent/ext-pageAction.js b/browser/components/extensions/parent/ext-pageAction.js
+index 72c1b3fd63d94648f6015b584a27a83e033a0658..7a181dae1fac43ae526c2460ca7cd6c18bdc2ccd 100644
+--- a/browser/components/extensions/parent/ext-pageAction.js
++++ b/browser/components/extensions/parent/ext-pageAction.js
+@@ -32,6 +32,12 @@ class PageAction extends PageActionBase {
+   }
+ 
+   updateOnChange(target) {
++    if (!target) {
++      for (let window of windowTracker.browserWindows()) {
++        this.buttonDelegate.updateButton(window);
++      }
++      return;
++    }
+     this.buttonDelegate.updateButton(target.documentGlobal);
+   }
+ 
+@@ -215,7 +221,8 @@ this.pageAction = class extends ExtensionAPIPersistent {
+       }
+ 
+       let enabled =
+-        tabData.enabled != null ? tabData.enabled : tabData.patternMatching;
++        this.action.zenCanAccessTab(tab) &&
++        (tabData.enabled != null ? tabData.enabled : tabData.patternMatching);
+       if (last.enabled !== enabled) {
+         this.browserPageAction.setDisabled(!enabled, window);
+         last.enabled = enabled;

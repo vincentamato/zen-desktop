@@ -1,0 +1,12 @@
+diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
+index 540c69434cdc54263cc18e0316a55e97f70a763c..77b81bc60b1d7fa0ee8c94392591b3159fb975a4 100644
+--- a/modules/libpref/Preferences.cpp
++++ b/modules/libpref/Preferences.cpp
+@@ -7323,6 +7323,7 @@ static const PrefListEntry sDynamicPrefOverrideList[]{
+     PREF_LIST_ENTRY("capability.policy"),
+     PREF_LIST_ENTRY("dom.securecontext.allowlist"),
+     PREF_LIST_ENTRY("extensions.foobaz"),
++    PREF_LIST_ENTRY("extensions.userContextIsolation."),
+     PREF_LIST_ENTRY(
+         "extensions.formautofill.creditCards.heuristics.testConfidence"),
+     PREF_LIST_ENTRY("general.appversion.override"),

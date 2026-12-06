@@ -1,8 +1,8 @@
 diff --git a/browser/components/extensions/parent/ext-browser.js b/browser/components/extensions/parent/ext-browser.js
-index 6438045fc006da5bd11b257646fadf8139a57a00..614d2f77fa48b1cae840d9ba41ca9553a7fda617 100644
+index 6dec79782f28d055afed35514819ca02b0a51ce5..3d35ea5ac94436080bc8e2fbe6fea2e620c55776 100644
 --- a/browser/components/extensions/parent/ext-browser.js
 +++ b/browser/components/extensions/parent/ext-browser.js
-@@ -362,6 +362,7 @@ class TabTracker extends TabTrackerBase {
+@@ -363,6 +363,7 @@ class TabTracker extends TabTrackerBase {
    }
  
    getId(nativeTab) {
@@ -10,7 +10,7 @@ index 6438045fc006da5bd11b257646fadf8139a57a00..614d2f77fa48b1cae840d9ba41ca9553
      let id = this._tabs.get(nativeTab);
      if (id) {
        return id;
-@@ -395,6 +396,7 @@ class TabTracker extends TabTrackerBase {
+@@ -396,6 +397,7 @@ class TabTracker extends TabTrackerBase {
      if (nativeTab.documentGlobal.closed) {
        throw new Error("Cannot attach ID to a tab in a closed window.");
      }
@@ -18,7 +18,7 @@ index 6438045fc006da5bd11b257646fadf8139a57a00..614d2f77fa48b1cae840d9ba41ca9553
  
      this._tabs.set(nativeTab, id);
      this._tabIds.set(id, nativeTab);
-@@ -659,7 +661,8 @@ class TabTracker extends TabTrackerBase {
+@@ -660,7 +662,8 @@ class TabTracker extends TabTrackerBase {
     * @private
     */
    _handleWindowClose(window) {
@@ -28,7 +28,7 @@ index 6438045fc006da5bd11b257646fadf8139a57a00..614d2f77fa48b1cae840d9ba41ca9553
        if (!this.adoptedTabs.has(nativeTab)) {
          this.emitRemoved(nativeTab, true);
        }
-@@ -1296,6 +1299,10 @@ class TabManager extends TabManagerBase {
+@@ -1297,19 +1300,40 @@ class TabManager extends TabManagerBase {
    }
  
    canAccessTab(nativeTab) {
@@ -39,3 +39,34 @@ index 6438045fc006da5bd11b257646fadf8139a57a00..614d2f77fa48b1cae840d9ba41ca9553
      // Check private browsing access at browser window level.
      if (!this.extension.canAccessWindow(nativeTab.documentGlobal)) {
        return false;
+     }
+     if (
+       this.extension.userContextIsolation &&
+-      !this.extension.canAccessContainer(nativeTab.userContextId)
++      !this.extension.canAccessContainer(nativeTab.userContextId) &&
++      !this.zenIsOwnPage(nativeTab)
+     ) {
+       return false;
+     }
+     return true;
+   }
+ 
++  // An extension keeps access to tabs showing its own pages, whatever their
++  // container, including ones it just opened that are still blank.
++  zenIsOwnPage(nativeTab) {
++    let browser = nativeTab.linkedBrowser;
++    return (
++      browser?.contentPrincipal?.addonId === this.extension.id ||
++      (!!this.zenOwnPendingTabs?.has(nativeTab) &&
++        browser?.currentURI.spec === "about:blank")
++    );
++  }
++
++  zenExpectOwnPage(nativeTab) {
++    this.zenOwnPendingTabs ??= new WeakSet();
++    this.zenOwnPendingTabs.add(nativeTab);
++  }
++
+   wrapTab(nativeTab) {
+     return new Tab(this.extension, nativeTab, tabTracker.getId(nativeTab));
+   }

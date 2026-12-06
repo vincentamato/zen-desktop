@@ -1,0 +1,92 @@
+diff --git a/toolkit/components/extensions/ExtensionShortcuts.sys.mjs b/toolkit/components/extensions/ExtensionShortcuts.sys.mjs
+index c000b1276ac1bd2465a59931a22b888ea9a591a4..3e91a8e461a22e335b2abcd5f9de2e7f1b7526d5 100644
+--- a/toolkit/components/extensions/ExtensionShortcuts.sys.mjs
++++ b/toolkit/components/extensions/ExtensionShortcuts.sys.mjs
+@@ -152,6 +152,35 @@ export class ExtensionShortcuts {
+     this.onCommand = onCommand;
+     this.onShortcutChanged = onShortcutChanged;
+     this.id = makeWidgetId(extension.id);
++    this.zenTabSelectListener = event =>
++      this.zenUpdateKeyset(event.target.documentGlobal);
++    this.zenIsolationObserver = () => {
++      for (let window of lazy.global.windowTracker.browserWindows()) {
++        this.zenUpdateKeyset(window);
++      }
++    };
++  }
++
++  /**
++   * @param {ChromeWindow} window
++   * @returns {boolean} Whether the selected tab's container is off limits
++   *   to the extension.
++   */
++  zenIsBlockedIn(window) {
++    let { extension } = this;
++    let tab = window.gBrowser?.selectedTab;
++    return (
++      !!tab &&
++      extension.userContextIsolation &&
++      !extension.canAccessContainer(tab.userContextId)
++    );
++  }
++
++  // A disabled keyset is skipped, so the keys reach whatever else uses them.
++  zenUpdateKeyset(window) {
++    this.keysetsMap
++      .get(window)
++      ?.toggleAttribute("disabled", this.zenIsBlockedIn(window));
+   }
+ 
+   async allCommands() {
+@@ -327,6 +356,15 @@ export class ExtensionShortcuts {
+     };
+ 
+     lazy.global.windowTracker.addOpenListener(this.windowOpenListener);
++    lazy.global.windowTracker.addListener(
++      "TabSelect",
++      this.zenTabSelectListener
++    );
++    Services.prefs.addObserver(
++      "extensions.userContextIsolation.",
++      this.zenIsolationObserver
++    );
++    this.zenRegistered = true;
+   }
+ 
+   /**
+@@ -341,6 +379,17 @@ export class ExtensionShortcuts {
+     }
+ 
+     lazy.global.windowTracker.removeOpenListener(this.windowOpenListener);
++    if (this.zenRegistered) {
++      this.zenRegistered = false;
++      lazy.global.windowTracker.removeListener(
++        "TabSelect",
++        this.zenTabSelectListener
++      );
++      Services.prefs.removeObserver(
++        "extensions.userContextIsolation.",
++        this.zenIsolationObserver
++      );
++    }
+   }
+ 
+   /**
+@@ -433,6 +482,7 @@ export class ExtensionShortcuts {
+       window.SidebarController.updateShortcut({ keyId: sidebarKey.id });
+     }
+     this.keysetsMap.set(window, keyset);
++    this.zenUpdateKeyset(window);
+   }
+ 
+   /**
+@@ -453,6 +503,9 @@ export class ExtensionShortcuts {
+     // We remove all references to the key elements when the extension is shutdown,
+     // therefore the listeners for these elements will be garbage collected.
+     keyElement.addEventListener("command", event => {
++      if (this.zenIsBlockedIn(event.target.documentGlobal)) {
++        return;
++      }
+       let action;
+       let _execute_action =
+         this.extension.manifestVersion < 3

@@ -1,8 +1,8 @@
 diff --git a/browser/components/extensions/parent/ext-tabs.js b/browser/components/extensions/parent/ext-tabs.js
-index f342748d4b680a5de3a8b7c90df79f7c380b9e1c..65091cf370e00a580ae2cb1fad9cde76f10c8bd9 100644
+index 3e9302d1df3739b5abd3ef2d8e0ed984f163aa68..b5f3de199b343cb90ec471f1e2a5d8c12461fb11 100644
 --- a/browser/components/extensions/parent/ext-tabs.js
 +++ b/browser/components/extensions/parent/ext-tabs.js
-@@ -438,6 +438,7 @@ this.tabs = class extends ExtensionAPIPersistent {
+@@ -437,6 +437,7 @@ this.tabs = class extends ExtensionAPIPersistent {
          }
  
          let tab = tabManager.getWrapper(updatedTab);
@@ -10,11 +10,41 @@ index f342748d4b680a5de3a8b7c90df79f7c380b9e1c..65091cf370e00a580ae2cb1fad9cde76
  
          let changeInfo = {};
          for (let prop of needed) {
-@@ -806,6 +807,7 @@ this.tabs = class extends ExtensionAPIPersistent {
+@@ -743,6 +744,24 @@ this.tabs = class extends ExtensionAPIPersistent {
+             } else {
+               url = window.BROWSER_NEW_TAB_URL;
+             }
++            if (
++              options.userContextId === undefined &&
++              extension.userContextIsolation &&
++              !extension.canAccessContainer(0) &&
++              !ExtensionUtils.isExtensionUrl(url) &&
++              !PrivateBrowsingUtils.isBrowserPrivate(window.gBrowser)
++            ) {
++              // Without this, the tab would land in the default container,
++              // where this extension has no access.
++              let spaceContainerId =
++                window.gZenWorkspaces?.getCurrentSpaceContainerId();
++              if (
++                spaceContainerId &&
++                extension.canAccessContainer(spaceContainerId)
++              ) {
++                options.userContextId = spaceContainerId;
++              }
++            }
+             let discardable = url && !url.startsWith("about:");
+             // Handle moz-ext separately from the discardable flag to retain prior behavior.
+             if (!discardable || ExtensionUtils.isExtensionUrl(url)) {
+@@ -805,8 +824,12 @@ this.tabs = class extends ExtensionAPIPersistent {
                });
              }
  
 +            window.gZenCompactModeManager._nextTimeWillBeActive = active;
              let nativeTab = window.gBrowser.addTab(url, options);
              tabTracker.addTabReadyBlocker(nativeTab);
++            if (url?.startsWith(extension.baseURL)) {
++              tabManager.zenExpectOwnPage(nativeTab);
++            }
  
+             if (active) {
+               window.gBrowser.selectedTab = nativeTab;

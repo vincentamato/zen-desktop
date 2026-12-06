@@ -1,0 +1,99 @@
+diff --git a/toolkit/mozapps/extensions/content/components/addon-details.mjs b/toolkit/mozapps/extensions/content/components/addon-details.mjs
+index 416c53497b22018c4829e54af534430e55648af0..32f7a3cafaec40764e1f7527805712fc3c0038e3 100644
+--- a/toolkit/mozapps/extensions/content/components/addon-details.mjs
++++ b/toolkit/mozapps/extensions/content/components/addon-details.mjs
+@@ -29,6 +29,10 @@ XPCOMUtils.defineLazyPreferenceGetter(
+   "extensions.dataCollectionPermissions.enabled",
+   false
+ );
++ChromeUtils.defineESModuleGetters(lazy, {
++  ContextualIdentityService:
++    "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
++});
+ 
+ export class AddonDetails extends AboutAddonsHTMLElement {
+   static get markup() {
+@@ -196,6 +200,20 @@ export class AddonDetails extends AboutAddonsHTMLElement {
+                 support-page="extensions-pb"
+               ></a>
+             </div>
++            <div
++              class="addon-detail-row addon-detail-row-has-help addon-detail-row-zen-profiles"
++              role="group"
++              data-l10n-id="zen-addon-detail-group-label-profiles"
++              hidden
++            >
++              <span data-l10n-id="zen-addon-detail-profiles-label"></span>
++              <div class="addon-detail-actions"></div>
++            </div>
++            <div
++              class="addon-detail-row addon-detail-help-row"
++              data-l10n-id="zen-addon-detail-profiles-help"
++              hidden
++            ></div>
+             <div
+               class="addon-detail-row addon-detail-row-has-help addon-detail-row-quarantined-domains"
+               role="group"
+@@ -446,6 +464,48 @@ export class AddonDetails extends AboutAddonsHTMLElement {
+     });
+   }
+ 
++  renderZenProfiles(addon) {
++    let row = this.querySelector(".addon-detail-row-zen-profiles");
++    let actions = row.querySelector(".addon-detail-actions");
++    let restricted = [];
++    try {
++      restricted = JSON.parse(
++        Services.prefs.getStringPref(
++          `extensions.userContextIsolation.${addon.id}.restricted`,
++          "[]"
++        )
++      );
++    } catch (e) {
++      Cu.reportError(e);
++    }
++
++    let identities = [
++      { userContextId: 0 },
++      ...lazy.ContextualIdentityService.getPublicIdentities(),
++    ];
++    for (let { userContextId } of identities) {
++      let label = document.createElement("label");
++      label.className = "radio-container-with-text";
++      let input = document.createElement("input");
++      input.type = "checkbox";
++      input.name = "zen-profiles";
++      input.value = userContextId;
++      input.checked = !restricted.includes(userContextId);
++      let text = document.createElement("span");
++      if (userContextId) {
++        text.textContent =
++          lazy.ContextualIdentityService.getUserContextLabel(userContextId);
++      } else {
++        document.l10n.setAttributes(text, "zen-addon-detail-profiles-default");
++      }
++      label.append(input, text);
++      actions.append(label);
++    }
++
++    row.hidden = false;
++    row.nextElementSibling.hidden = false;
++  }
++
+   updateQuarantinedDomainsUserAllowed() {
+     const { addon } = this;
+     let quarantinedDomainsUserAllowedRow = this.querySelector(
+@@ -538,6 +598,13 @@ export class AddonDetails extends AboutAddonsHTMLElement {
+ 
+     this.updateQuarantinedDomainsUserAllowed();
+ 
++    if (
++      addon.type == "extension" &&
++      Services.prefs.getBoolPref("privacy.userContext.enabled", false)
++    ) {
++      this.renderZenProfiles(addon);
++    }
++
+     // Author.
+     let creatorRow = this.querySelector(".addon-detail-row-author");
+     if (addon.creator) {

@@ -1,0 +1,12 @@
+diff --git a/toolkit/mozapps/extensions/content/aboutaddons.html b/toolkit/mozapps/extensions/content/aboutaddons.html
+index e6d7b7c0bff89ee013f759f4b6285ce3d56c64e4..2b251bdcc41d04e68b710f5fa69181c4fe538820 100644
+--- a/toolkit/mozapps/extensions/content/aboutaddons.html
++++ b/toolkit/mozapps/extensions/content/aboutaddons.html
+@@ -35,6 +35,7 @@
+     <link rel="localization" href="branding/brand.ftl" />
+     <link rel="localization" href="toolkit/about/aboutAddons.ftl" />
+     <link rel="localization" href="toolkit/global/extensionPermissions.ftl" />
++    <link rel="localization" href="browser/zen-general.ftl" />
+     <link
+       rel="localization"
+       href="locales-preview/smartWindow-aboutAddons.ftl"
