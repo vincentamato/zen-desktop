@@ -64,6 +64,8 @@
     cmd_zenUnloadWorkspace: () => gZenWorkspaces.unloadWorkspace(),
     cmd_zenUnloadAllOtherWorkspace: () =>
       gZenWorkspaces.unloadAllOtherWorkspaces(),
+    cmd_zenToggleSpaceLock: () => gZenWorkspaces.toggleSpaceLock(),
+    cmd_zenLockSpacesNow: () => gZenWorkspaces.lockSpacesNow(),
     cmd_zenOpenSpaceRoutingSettings: () =>
       gZenSpaceRoutingManager.openSpaceRoutingSettings(window),
 
@@ -72,6 +74,13 @@
     cmd_zenSplitViewVertical: () => gZenViewSplitter.toggleShortcut("vsep"),
     cmd_zenSplitViewHorizontal: () => gZenViewSplitter.toggleShortcut("hsep"),
     cmd_zenSplitViewUnsplit: () => gZenViewSplitter.toggleShortcut("unsplit"),
+    cmd_zenToggleSiteDataPanel: event =>
+      window.gZenSiteDataPanel.togglePanel(event, event.sourceEvent.target),
+    cmd_zenSplitViewRemoveTab: event =>
+      gZenViewSplitter.removeTabFromSplit(
+        event,
+        event.sourceEvent.target.closest(".browserSidebarContainer")
+      ),
     cmd_zenSplitViewContextMenu: () => gZenViewSplitter.contextSplitTabs(),
     cmd_zenCtxShareSplitView: () => gZenViewSplitter.contextShareSplitView(),
     cmd_zenSplitViewLinkInNewTab: () => gZenViewSplitter.splitLinkInNewTab(),
