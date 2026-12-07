@@ -1,15 +1,14 @@
 diff --git a/toolkit/components/extensions/ExtensionActions.sys.mjs b/toolkit/components/extensions/ExtensionActions.sys.mjs
-index 958b92ead57d5078687797994028db7d4230fb65..194aef0b752a775565c2734445b8ee70ecb6fe1a 100644
+index 958b92ead57d5078687797994028db7d4230fb65..8399940ff96faaf317b269c1a47d2d78bdfc8220 100644
 --- a/toolkit/components/extensions/ExtensionActions.sys.mjs
 +++ b/toolkit/components/extensions/ExtensionActions.sys.mjs
-@@ -64,12 +64,38 @@ class PanelActionBase {
+@@ -64,12 +64,22 @@ class PanelActionBase {
      // permission when clearing the popup.
      this.activeTabForPreload = null;
  
-+    this.zenIsolationPref = `extensions.userContextIsolation.${extension.id}.restricted`;
 +    this.zenIsolationObserver = () => this.updateOnChange();
 +    Services.prefs.addObserver(
-+      this.zenIsolationPref,
++      "extensions.userContextIsolation.",
 +      this.zenIsolationObserver
 +    );
 +
@@ -20,43 +19,20 @@ index 958b92ead57d5078687797994028db7d4230fb65..194aef0b752a775565c2734445b8ee70
      activePanelActions.delete(this);
      this.tabContext.shutdown();
 +    Services.prefs.removeObserver(
-+      this.zenIsolationPref,
++      "extensions.userContextIsolation.",
 +      this.zenIsolationObserver
-+    );
-+  }
-+
-+  /**
-+   * Whether the extension may act on the given tab's container.
-+   *
-+   * @param {NativeTab & { userContextId?: number }} [tab]
-+   * @returns {boolean}
-+   */
-+  zenCanAccessTab(tab) {
-+    let { extension } = this;
-+    return (
-+      !tab ||
-+      !extension.userContextIsolation ||
-+      extension.canAccessContainer(tab.userContextId)
 +    );
    }
  
    setPropertyFromDetails(details, prop, value) {
-@@ -482,6 +508,9 @@ export class PageActionBase extends PanelActionBase {
-   //        The tab to be checked
-   // @return boolean
-   isShownForTab(tab) {
-+    if (!this.zenCanAccessTab(tab)) {
-+      return false;
-+    }
-     let tabData = this.getContextData(tab);
- 
-     // If there is a "show" value, return it. Can be due to show(), hide() or empty show_matches.
-@@ -683,7 +712,7 @@ export class BrowserActionBase extends PanelActionBase {
+@@ -683,7 +693,9 @@ export class BrowserActionBase extends PanelActionBase {
    }
  
    isShownForTab(tab) {
 -    return this.getProperty(tab, "enabled");
-+    return this.zenCanAccessTab(tab) && this.getProperty(tab, "enabled");
++    return (
++      this.extension.zenCanAccessTab(tab) && this.getProperty(tab, "enabled")
++    );
    }
  
    api(context) {

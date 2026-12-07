@@ -1,8 +1,8 @@
 diff --git a/toolkit/components/extensions/Extension.sys.mjs b/toolkit/components/extensions/Extension.sys.mjs
-index 41f7c5f7bf532d830933bdfecf8bc5919e9e7f0b..b007fc99d0fa2eb33850dd5c2e1e7994e18d496e 100644
+index 971576aee47f2037e93979564fc6c1f6a4d58bd3..20c0f0ab0b95d4a996eb2eb5a6c4b881cfd8306f 100644
 --- a/toolkit/components/extensions/Extension.sys.mjs
 +++ b/toolkit/components/extensions/Extension.sys.mjs
-@@ -519,6 +519,9 @@ var ExtensionAddonObserver = {
+@@ -520,6 +520,9 @@ var ExtensionAddonObserver = {
      );
  
      lazy.QuarantinedDomains.clearUserPref(addonId);
@@ -12,3 +12,18 @@ index 41f7c5f7bf532d830933bdfecf8bc5919e9e7f0b..b007fc99d0fa2eb33850dd5c2e1e7994
  
      let uuid = UUIDMap.get(addonId, false);
      if (!uuid) {
+@@ -3836,6 +3839,14 @@ export class Extension extends ExtensionData {
+     return true;
+   }
+ 
++  zenCanAccessTab(nativeTab) {
++    return (
++      !nativeTab ||
++      !this.userContextIsolation ||
++      this.canAccessContainer(nativeTab.userContextId)
++    );
++  }
++
+   // Representation of the extension to send to content
+   // processes. This should include anything the content process might
+   // need.

@@ -1,5 +1,5 @@
 diff --git a/browser/components/extensions/parent/ext-pageAction.js b/browser/components/extensions/parent/ext-pageAction.js
-index 72c1b3fd63d94648f6015b584a27a83e033a0658..7a181dae1fac43ae526c2460ca7cd6c18bdc2ccd 100644
+index 72c1b3fd63d94648f6015b584a27a83e033a0658..4f18fc3f566dd9918fca656642375c5c1acfe208 100644
 --- a/browser/components/extensions/parent/ext-pageAction.js
 +++ b/browser/components/extensions/parent/ext-pageAction.js
 @@ -32,6 +32,12 @@ class PageAction extends PageActionBase {
@@ -20,7 +20,7 @@ index 72c1b3fd63d94648f6015b584a27a83e033a0658..7a181dae1fac43ae526c2460ca7cd6c1
  
        let enabled =
 -        tabData.enabled != null ? tabData.enabled : tabData.patternMatching;
-+        this.action.zenCanAccessTab(tab) &&
++        this.extension.zenCanAccessTab(tab) &&
 +        (tabData.enabled != null ? tabData.enabled : tabData.patternMatching);
        if (last.enabled !== enabled) {
          this.browserPageAction.setDisabled(!enabled, window);

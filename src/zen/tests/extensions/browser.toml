@@ -3,9 +3,5 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 [DEFAULT]
-prefs = [
-  "extensions.userContextIsolation.enabled=true",
-  "privacy.userContext.enabled=true",
-]
 
 ["browser_profile_scoped_extensions.js"]

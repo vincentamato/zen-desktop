@@ -1,99 +1,66 @@
 diff --git a/toolkit/components/extensions/ExtensionContent.sys.mjs b/toolkit/components/extensions/ExtensionContent.sys.mjs
-index ba7ee925f299ff5f5374651d10f4f3b47216c641..384a32092555d9014ad96ac92d56f6669a8ef58a 100644
+index 26d08e4555e78bd56caccec785a0b1ebd03b9e73..034a210b724fac5c40d5fff1107bfcdecc58bc2c 100644
 --- a/toolkit/components/extensions/ExtensionContent.sys.mjs
 +++ b/toolkit/components/extensions/ExtensionContent.sys.mjs
-@@ -32,6 +32,26 @@ const lazy = XPCOMUtils.declareLazy({
+@@ -32,6 +32,20 @@ const lazy = XPCOMUtils.declareLazy({
    },
  });
  
-+// Mirrors Extension.canAccessContainer for content scripts.
-+// TODO bug 1699481: move this logic to WebExtensionPolicy.
++// Mirrors Extension.canAccessContainer, which content processes lack.
 +function zenCanAccessWindow(extensionId, window) {
 +  const BRANCH = "extensions.userContextIsolation.";
 +  if (!Services.prefs.getBoolPref(BRANCH + "enabled", false)) {
 +    return true;
 +  }
 +  let { userContextId } = window.document.nodePrincipal.originAttributes;
-+  try {
-+    return ![`${extensionId}.restricted`, "defaults.restricted"].some(name =>
-+      JSON.parse(Services.prefs.getStringPref(BRANCH + name, "[]")).includes(
-+        userContextId
-+      )
-+    );
-+  } catch (e) {
-+    Cu.reportError(e);
-+    return true;
-+  }
++  return ![`${extensionId}.restricted`, "defaults.restricted"].some(name =>
++    JSON.parse(Services.prefs.getStringPref(BRANCH + name, "[]")).includes(
++      userContextId
++    )
++  );
 +}
 +
  const Timer = Components.Constructor(
    "@mozilla.org/timer;1",
    "nsITimer",
-@@ -519,6 +539,10 @@ class Script {
+@@ -519,6 +533,9 @@ class Script {
      ) {
        return;
      }
-+    zenContainerIsolation.init();
 +    if (!zenCanAccessWindow(this.extension.id, window)) {
 +      return;
 +    }
      this.injectedInto.add(window.document);
  
      let context = this.extension.getContext(window);
-@@ -1355,6 +1379,57 @@ DocumentManager = {
+@@ -1355,6 +1372,31 @@ DocumentManager = {
    },
  };
  
-+// Applies container isolation changes to documents that are already loaded:
-+// stops content scripts where the extension lost access and starts them where
-+// it gained access.
-+var zenContainerIsolation = {
-+  initialized: false,
-+
-+  init() {
-+    if (this.initialized) {
-+      return;
-+    }
-+    this.initialized = true;
-+    Services.prefs.addObserver("extensions.userContextIsolation.", this);
-+  },
-+
-+  observe(subject, topic, prefName) {
-+    for (let extensions of DocumentManager.contexts.values()) {
-+      for (let [extension, context] of extensions) {
-+        let window = context.contentWindow;
-+        if (
-+          !window ||
-+          context.isExtensionPage ||
-+          zenCanAccessWindow(extension.id, window)
-+        ) {
-+          continue;
-+        }
-+        context.close();
-+        extensions.delete(extension);
-+        for (let matcher of extension.policy.contentScripts) {
-+          contentScripts.get(matcher).injectedInto.delete(window.document);
-+        }
-+      }
-+    }
-+
-+    // Like on extension startup, but only for the extension whose access
-+    // changed, if the pref is specific to one.
-+    let id = prefName.match(
-+      /^extensions\.userContextIsolation\.(.+)\.restricted$/
-+    )?.[1];
-+    for (let policy of WebExtensionPolicy.getActiveExtensions()) {
-+      if (id && id != "defaults" && policy.id != id) {
++// Applies isolation changes to loaded documents: closes the contexts of
++// extensions that lost access, and injects again where access was gained.
++Services.prefs.addObserver("extensions.userContextIsolation.", () => {
++  for (let extensions of DocumentManager.contexts.values()) {
++    for (let [extension, context] of extensions) {
++      let window = context.contentWindow;
++      if (
++        !window ||
++        context.isExtensionPage ||
++        zenCanAccessWindow(extension.id, window)
++      ) {
 +        continue;
 +      }
-+      try {
-+        policy.injectContentScripts();
-+      } catch (e) {
-+        Cu.reportError(e);
++      context.close();
++      extensions.delete(extension);
++      for (let matcher of extension.policy.contentScripts) {
++        contentScripts.get(matcher).injectedInto.delete(window.document);
 +      }
 +    }
-+  },
-+};
++  }
++  for (let policy of WebExtensionPolicy.getActiveExtensions()) {
++    policy.injectContentScripts();
++  }
++});
 +
  export var ExtensionContent = {
    contentScripts,
