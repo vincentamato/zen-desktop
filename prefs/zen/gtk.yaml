@@ -12,3 +12,12 @@
 - name: zen.widget.linux.transparency
   value: false
   condition: "defined(MOZ_WIDGET_GTK)"
+
+# Skip Gtk's repaint of the toplevel surface on resize when it is blank, see
+# ZenSkipToplevelPaint in nsWindowWaylandGtk.cpp. Applies to new windows.
+- name: zen.widget.wayland.skip-toplevel-paint
+  value: false
+  condition: "defined(MOZ_WIDGET_GTK)"
+  cpptype: bool
+  mirror: always
+  type: static

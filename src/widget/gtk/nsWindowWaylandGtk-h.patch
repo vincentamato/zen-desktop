@@ -1,0 +1,23 @@
+diff --git a/widget/gtk/nsWindowWaylandGtk.h b/widget/gtk/nsWindowWaylandGtk.h
+index d85543fcd126a4b04f13cd2b86311a1fa8c50096..c5fdb3cc97de49051b75ddc8c3d987301b6e9c6f 100644
+--- a/widget/gtk/nsWindowWaylandGtk.h
++++ b/widget/gtk/nsWindowWaylandGtk.h
+@@ -46,6 +46,18 @@ class nsWindowWaylandToplevelGtk final : public nsWindowWaylandToplevel {
+ 
+   gulong mXdgToplevelRealizedID = 0;
+ 
++  // See ZenSkipToplevelPaint().
++  void ZenSyncToplevelViewport();
++  void ZenSkipToplevelPaint();
++  void ZenClearToplevelViewport();
++  struct wp_viewport* mZenToplevelViewport = nullptr;
++  GdkFrameClock* mZenFrameClock = nullptr;
++  gulong mZenLayoutID = 0;
++  gulong mZenPaintID = 0;
++  int mZenToplevelWidth = 0;
++  int mZenToplevelHeight = 0;
++  bool mZenToplevelIsBlank = false;
++
+   struct {
+     struct xdg_surface* mXdgSurface = nullptr;
+     struct xx_pip_v1* mPipSurface = nullptr;

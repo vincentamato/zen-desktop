@@ -1,0 +1,140 @@
+diff --git a/widget/gtk/nsWindowWaylandGtk.cpp b/widget/gtk/nsWindowWaylandGtk.cpp
+index 52cc10303ba8cf793bb1f706fad1c8166d7acfae..670b9310e891ef94547cdcc6cece1d76468884c9 100644
+--- a/widget/gtk/nsWindowWaylandGtk.cpp
++++ b/widget/gtk/nsWindowWaylandGtk.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "WidgetUtilsGtk.h"
+ #include "mozilla/StaticPrefs_widget.h"
++#include "mozilla/StaticPrefs_zen.h"
+ #include "mozilla/gfx/Logging.h"
+ #include "mozilla/webrender/WebRenderTypes.h"
+ #include "nsAppShell.h"
+@@ -301,6 +302,7 @@ void nsWindowWaylandToplevelGtk::DestroyNative() {
+   }
+   MozClearPointer(mSessionRestoreToken, xdg_toplevel_session_v1_destroy);
+   UnlockNativePointer();
++  ZenClearToplevelViewport();
+ }
+ 
+ void nsWindowWaylandToplevelGtk::NativeShow(bool aAction) {
+@@ -375,8 +377,117 @@ bool nsWindowWaylandToplevelGtk::ApplyEnterLeaveMutterWorkaround() {
+   return false;
+ }
+ 
+-void nsWindowWaylandToplevelGtk::OnMapNative() { MaybeCreatePipResources(); }
+-void nsWindowWaylandToplevelGtk::OnUnmapNative() { ClearPipResources(); }
++// Keeps the toplevel wl_surface at the size of its GdkWindow whatever the
++// size of the buffer Gtk attached to it, which lets ZenSkipToplevelPaint()
++// keep an old buffer across a resize.
++void nsWindowWaylandToplevelGtk::ZenSyncToplevelViewport() {
++  GdkWindow* window = GetToplevelGdkWindow();
++  if (!window || !mZenToplevelViewport) {
++    return;
++  }
++  wp_viewport_set_destination(mZenToplevelViewport,
++                              gdk_window_get_width(window),
++                              gdk_window_get_height(window));
++}
++
++// Gtk3 has no fractional scaling, so it paints the toplevel at the next whole
++// scale into a new wl_shm buffer on every resize: 82MB for a 4K window at
++// 1.25. We paint to a subsurface, so that buffer is blank unless Gtk draws
++// decorations. When it is, drop the paint Gtk queued for the new size and
++// let the viewport stretch the buffer that is already attached.
++void nsWindowWaylandToplevelGtk::ZenSkipToplevelPaint() {
++  GdkWindow* window = GetToplevelGdkWindow();
++  if (!window || !mIsMapped || mIsDestroyed || !mZenToplevelViewport) {
++    return;
++  }
++  int width = gdk_window_get_width(window);
++  int height = gdk_window_get_height(window);
++  if (width == mZenToplevelWidth && height == mZenToplevelHeight) {
++    return;
++  }
++  mZenToplevelWidth = width;
++  mZenToplevelHeight = height;
++
++  GtkAllocation shell, container;
++  gtk_widget_get_allocation(mShell, &shell);
++  gtk_widget_get_allocation(GTK_WIDGET(mContainer), &container);
++  bool wasBlank = mZenToplevelIsBlank;
++  mZenToplevelIsBlank = gtk_widget_get_app_paintable(mShell) && !container.x &&
++                        !container.y && container.width == shell.width &&
++                        container.height == shell.height;
++  if (!wasBlank || !mZenToplevelIsBlank ||
++      !StaticPrefs::zen_widget_wayland_skip_toplevel_paint()) {
++    return;
++  }
++
++  for (GdkWindow* w : {mGdkWindow, window}) {
++    if (cairo_region_t* region = gdk_window_get_update_area(w)) {
++      cairo_region_destroy(region);
++    }
++  }
++  // Gtk only sends the window geometry from a paint, so give it an empty one.
++  cairo_region_t* empty = cairo_region_create();
++  gdk_window_begin_paint_region(window, empty);
++  gdk_window_end_paint(window);
++  cairo_region_destroy(empty);
++  ZenSyncToplevelViewport();
++
++  // The paint we dropped would have reached OnExposeEvent().
++  cairo_surface_t* surface =
++      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
++  cairo_t* cr = cairo_create(surface);
++  OnExposeEvent(cr);
++  cairo_destroy(cr);
++  cairo_surface_destroy(surface);
++}
++
++void nsWindowWaylandToplevelGtk::OnMapNative() {
++  MaybeCreatePipResources();
++
++  GdkWindow* window = GetToplevelGdkWindow();
++  GdkFrameClock* clock = window ? gdk_window_get_frame_clock(window) : nullptr;
++  wl_surface* surface =
++      window ? gdk_wayland_window_get_wl_surface(window) : nullptr;
++  wp_viewporter* viewporter = WaylandDisplayGet()->GetViewporter();
++  if (!clock || !surface || !viewporter || mZenToplevelViewport ||
++      IsPipWindow() || !StaticPrefs::zen_widget_wayland_skip_toplevel_paint()) {
++    return;
++  }
++  mZenFrameClock = GDK_FRAME_CLOCK(g_object_ref(clock));
++  mZenToplevelViewport = wp_viewporter_get_viewport(viewporter, surface);
++  mZenToplevelWidth = mZenToplevelHeight = 0;
++  mZenToplevelIsBlank = false;
++  // After Gtk's own layout, which queues the paint, and before that paint.
++  mZenLayoutID = g_signal_connect_after(
++      clock, "layout", G_CALLBACK(+[](GdkFrameClock*, gpointer aData) {
++        RefPtr window = static_cast<nsWindowWaylandToplevelGtk*>(aData);
++        window->ZenSkipToplevelPaint();
++      }),
++      this);
++  // After Gtk's paint, which may attach a buffer, and before its commit.
++  mZenPaintID = g_signal_connect_after(
++      clock, "paint", G_CALLBACK(+[](GdkFrameClock*, gpointer aData) {
++        static_cast<nsWindowWaylandToplevelGtk*>(aData)
++            ->ZenSyncToplevelViewport();
++      }),
++      this);
++}
++
++void nsWindowWaylandToplevelGtk::ZenClearToplevelViewport() {
++  if (!mZenToplevelViewport) {
++    return;
++  }
++  g_signal_handler_disconnect(mZenFrameClock, mZenLayoutID);
++  g_signal_handler_disconnect(mZenFrameClock, mZenPaintID);
++  g_clear_object(&mZenFrameClock);
++  wp_viewport_destroy(mZenToplevelViewport);
++  mZenToplevelViewport = nullptr;
++}
++
++void nsWindowWaylandToplevelGtk::OnUnmapNative() {
++  ClearPipResources();
++  ZenClearToplevelViewport();
++}
+ 
+ void nsWindowWaylandToplevelGtk::HideAndRemoveAppPopups() {
+   // Hide back-to-front so child popups close before their parents.
